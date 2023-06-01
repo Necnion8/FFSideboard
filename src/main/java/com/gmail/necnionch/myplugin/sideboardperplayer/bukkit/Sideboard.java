@@ -3,6 +3,7 @@ package com.gmail.necnionch.myplugin.sideboardperplayer.bukkit;
 import fr.mrmicky.fastboard.FastBoard;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
+import org.bukkit.scoreboard.DisplaySlot;
 import org.bukkit.scoreboard.ScoreboardManager;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -133,6 +134,7 @@ public class Sideboard {
 
         public void unregister() {
             board.delete();
+            restoreDefaultBoard();
         }
 
 
@@ -144,6 +146,14 @@ public class Sideboard {
                     .map(line -> SideboardPlugin.convertJsonToString(player, line))
                     .collect(Collectors.toList()));
         }
+
+        private void restoreDefaultBoard() {
+            // restore
+            player.getScoreboard().getObjectives().stream()
+                    .filter(obj -> DisplaySlot.SIDEBAR.equals(obj.getDisplaySlot()))
+                    .forEach(obj -> obj.setDisplaySlot(DisplaySlot.SIDEBAR));
+        }
+
     }
 
 }
