@@ -1,22 +1,26 @@
 package com.gmail.necnionch.myplugin.sideboardperplayer.bukkit;
 
+import fr.mrmicky.fastboard.FastBoard;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.scoreboard.ScoreboardManager;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
+import java.util.stream.Collectors;
 
 public class Sideboard {
     private final String name;
     private final ScoreboardManager scoreManager;
-    private String titleJson;
-    private List<String> linesJson = new ArrayList<>();
-    private Map<Player, PlayerBoard> boards = new HashMap<>();
+    private @NotNull String titleJson;
+    private final List<String> linesJson = new ArrayList<>();
+    private final Map<Player, PlayerBoard> boards = new HashMap<>();
 
 
     public Sideboard(String name) {
         this.name = name;
+        this.titleJson = "\"" + name.replaceAll("\\\\", "") + "\"";
         scoreManager = Bukkit.getScoreboardManager();
     }
 
@@ -24,14 +28,15 @@ public class Sideboard {
         return name;
     }
 
-    public void setTitleJson(String json) {
-        this.titleJson = json;
+    public void setTitleJson(@Nullable String json) {
+        if (json != null) {
+            this.titleJson = json;
+        } else {
+            this.titleJson = "\"" + name.replaceAll("\\\\", "") + "\"";
+        }
     }
 
-    public String getTitleJson() {
-        if (titleJson == null) {
-            return String.format("\"%s\"", name.replaceAll("\\\\", ""));
-        }
+    public @NotNull String getTitleJson() {
         return titleJson;
     }
 
@@ -74,16 +79,15 @@ public class Sideboard {
 
     public void addPlayer(Player player) {
         removePlayer(player);
-        PlayerBoard board = new PlayerBoard(this, player);
-        board.hook();
+        PlayerBoard board = new PlayerBoard(player);
+        board.register();
         boards.put(player, board);
     }
 
     public void removePlayer(Player player) {
         PlayerBoard board = boards.remove(player);
         if (board != null) {
-            board.unhook();
-
+            board.unregister();
         }
 
     }
@@ -99,6 +103,47 @@ public class Sideboard {
 
     public ScoreboardManager getScoreboardManager() {
         return scoreManager;
+    }
+
+
+    public class PlayerBoard {
+
+        private final FastBoard board;
+        private final Player player;
+
+        public PlayerBoard(Player player) {
+            board = new FastBoard(player);
+            this.player = player;
+        }
+
+        public Player getPlayer() {
+            return player;
+        }
+
+        public FastBoard getBoard() {
+            return board;
+        }
+
+        public void tick() {
+            updateBoard();
+        }
+
+        public void register() {
+        }
+
+        public void unregister() {
+            board.delete();
+        }
+
+
+        private void updateBoard() {
+            String title = SideboardPlugin.convertJsonToString(player, titleJson);
+            board.updateTitle(title);
+
+            board.updateLines(linesJson.stream()
+                    .map(line -> SideboardPlugin.convertJsonToString(player, line))
+                    .collect(Collectors.toList()));
+        }
     }
 
 }

@@ -9,7 +9,7 @@ import java.util.HashSet;
 import java.util.Map;
 
 public class SideboardManager implements Runnable {
-    private Map<String, Sideboard> boards = new HashMap<>();
+    private final Map<String, Sideboard> boards = new HashMap<>();
 
     public SideboardManager() {
     }

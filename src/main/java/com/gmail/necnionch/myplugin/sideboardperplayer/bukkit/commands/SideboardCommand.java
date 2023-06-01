@@ -1,5 +1,6 @@
 package com.gmail.necnionch.myplugin.sideboardperplayer.bukkit.commands;
 
+import com.gmail.necnionch.myplugin.commandextensionlib.bukkit.CommandExtensionLib;
 import com.gmail.necnionch.myplugin.sideboardperplayer.bukkit.Sideboard;
 import com.gmail.necnionch.myplugin.sideboardperplayer.bukkit.SideboardManager;
 import com.gmail.necnionch.myplugin.sideboardperplayer.bukkit.SideboardPlugin;
@@ -24,12 +25,19 @@ import java.util.stream.Stream;
 
 
 public class SideboardCommand implements ICommand {
-    private final SideboardPlugin pl;
     private final SideboardManager mgr;
 
     public SideboardCommand(SideboardPlugin plugin, SideboardManager manager) {
-        pl = plugin;
         mgr = manager;
+    }
+
+    public static boolean testAPI() {
+        try {  // test CommandAPI 8.x
+            ArgumentSuggestions.strings(i -> new String[0]);
+        } catch (Throwable e) {
+            return false;
+        }
+        return true;
     }
 
     @Override
@@ -156,13 +164,15 @@ public class SideboardCommand implements ICommand {
             }
 
             if (sender instanceof Entity)
-                SideboardPlugin.convertJsonToString(sender, (Entity) sender, json);
+                CommandExtensionLib.getAPI().parseTellrawJson(sender, (Entity) sender, json);
 
             board.setTitleJson(json);
             sender.spigot().sendMessage(new TextComponent("タイトルを変更しました。"));
 
-        } catch (CommandSyntaxException e) {
-            throw new WrapperCommandSyntaxException(e);
+        } catch (IllegalArgumentException e) {
+            if (e.getCause() instanceof CommandSyntaxException)
+                throw new WrapperCommandSyntaxException(((CommandSyntaxException) e.getCause()));
+            throw e;
 
         } catch (Throwable e) {
             e.printStackTrace();
@@ -186,14 +196,16 @@ public class SideboardCommand implements ICommand {
             }
 
             if (sender instanceof Entity)
-                SideboardPlugin.convertJsonToString(sender, (Entity) sender, json);
+                CommandExtensionLib.getAPI().parseTellrawJson(sender, (Entity) sender, json);
 
             board.setLineJson(line, json);
             sender.spigot().sendMessage(new TextComponent("ラインテキストを変更しました。"));
 
 
-        } catch (CommandSyntaxException e) {
-            throw new WrapperCommandSyntaxException(e);
+        } catch (IllegalArgumentException e) {
+            if (e.getCause() instanceof CommandSyntaxException)
+                throw new WrapperCommandSyntaxException(((CommandSyntaxException) e.getCause()));
+            throw e;
 
         } catch (Throwable e) {
             e.printStackTrace();
@@ -241,14 +253,16 @@ public class SideboardCommand implements ICommand {
             }
 
             if (sender instanceof Entity)
-                SideboardPlugin.convertJsonToString(sender, (Entity) sender, json);
+                CommandExtensionLib.getAPI().parseTellrawJson(sender, (Entity) sender, json);
 
             board.insertLineJson(line, json);
             sender.spigot().sendMessage(new TextComponent("ラインテキストを変更しました。"));
 
 
-        } catch (CommandSyntaxException e) {
-            throw new WrapperCommandSyntaxException(e);
+        } catch (IllegalArgumentException e) {
+            if (e.getCause() instanceof CommandSyntaxException)
+                throw new WrapperCommandSyntaxException(((CommandSyntaxException) e.getCause()));
+            throw e;
 
         } catch (Throwable e) {
             e.printStackTrace();
@@ -305,10 +319,6 @@ public class SideboardCommand implements ICommand {
     }
 
 
-
-
-
-
     private String execTestJson(NativeProxyCommandSender sender, Object[] objects) throws WrapperCommandSyntaxException {
         String json = (String) objects[0];
         String text;
@@ -323,16 +333,15 @@ public class SideboardCommand implements ICommand {
         }
 
         try {
-            text = SideboardPlugin.convertJsonToString(sender.getCaller(), target, json);
-        } catch (CommandSyntaxException e) {
-            e.printStackTrace();
-            throw new WrapperCommandSyntaxException(e);
+            text = CommandExtensionLib.getAPI().parseTellrawJson(sender.getCaller(), target, json);
+        } catch (IllegalArgumentException e) {
+            if (e.getCause() instanceof CommandSyntaxException)
+                throw new WrapperCommandSyntaxException(((CommandSyntaxException) e.getCause()));
+            throw e;
         }
 
         sender.spigot().sendMessage(TextComponent.fromLegacyText(text));
         return text;
     }
-
-
 
 }
