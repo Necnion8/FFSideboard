@@ -66,16 +66,6 @@ processResources {
 
 subprojects.each { subproject -> evaluationDependsOn(subproject.path) }
 
-//tasks.register('allJar', Jar) {
-//    dependsOn subprojects.tasks.build
-//
-//    subprojects.each { subproject ->
-//        from subproject.configurations.archives.allArtifacts.files.collect {
-//            zipTree(it)
-//        }
-//    }
-//}
-
 shadowJar {
     relocate 'fr.mrmicky.fastboard', "${this.group}.sideboardperplayer.lib.fastboard"
 
