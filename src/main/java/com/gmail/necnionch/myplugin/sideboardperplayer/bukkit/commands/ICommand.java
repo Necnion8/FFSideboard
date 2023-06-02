@@ -5,4 +5,6 @@ import org.bukkit.plugin.java.JavaPlugin;
 public interface ICommand {
     void register(JavaPlugin owner);
 
+    void unregister(JavaPlugin owner);
+
 }

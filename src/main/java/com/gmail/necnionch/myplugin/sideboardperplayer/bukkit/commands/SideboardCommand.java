@@ -6,6 +6,7 @@ import com.gmail.necnionch.myplugin.sideboardperplayer.bukkit.SideboardManager;
 import com.gmail.necnionch.myplugin.sideboardperplayer.bukkit.SideboardPlugin;
 import com.mojang.brigadier.exceptions.CommandExceptionType;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import dev.jorel.commandapi.CommandAPI;
 import dev.jorel.commandapi.CommandAPICommand;
 import dev.jorel.commandapi.arguments.*;
 import dev.jorel.commandapi.exceptions.WrapperCommandSyntaxException;
@@ -25,6 +26,7 @@ import java.util.stream.Stream;
 
 
 public class SideboardCommand implements ICommand {
+    public static final String CMD_NAME = "sideboard";
     private final SideboardManager mgr;
 
     public SideboardCommand(SideboardPlugin plugin, SideboardManager manager) {
@@ -42,10 +44,9 @@ public class SideboardCommand implements ICommand {
 
     @Override
     public void register(JavaPlugin owner) {
-
         ArgumentSuggestions boardNameSuggestion = ArgumentSuggestions.strings(i -> getBoardNames());
 
-        new CommandAPICommand("sideboard")
+        new CommandAPICommand(CMD_NAME)
                 .withPermission("sideboardperplayer.command.sideboard")
                 .withSubcommand(new CommandAPICommand("addboard")
                         .withArguments(new StringArgument("boardName"))
@@ -104,6 +105,11 @@ public class SideboardCommand implements ICommand {
                 )
                 .register();
 
+    }
+
+    @Override
+    public void unregister(JavaPlugin owner) {
+        CommandAPI.unregister(CMD_NAME, true);
     }
 
     private String[] getBoardNames() {

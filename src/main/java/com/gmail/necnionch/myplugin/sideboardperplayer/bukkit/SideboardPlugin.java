@@ -3,7 +3,7 @@ package com.gmail.necnionch.myplugin.sideboardperplayer.bukkit;
 import com.gmail.necnionch.myplugin.commandextensionlib.bukkit.CommandExtensionLib;
 import com.gmail.necnionch.myplugin.sideboardperplayer.bukkit.commands.ICommand;
 import com.gmail.necnionch.myplugin.sideboardperplayer.bukkit.commands.SideboardCommand;
-import dev.jorel.commandapi.CommandAPI;
+import com.google.common.collect.Sets;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.command.CommandSender;
@@ -25,28 +25,34 @@ import java.util.stream.Collectors;
 public class SideboardPlugin extends JavaPlugin implements Listener {
     private static SideboardPlugin instance;
     private SideboardManager manager;
+    private final Set<ICommand> commands = Sets.newHashSet();
 
     @Override
     public void onLoad() {
         instance = this;
         manager = new SideboardManager();
 
+        ICommand sideboardCommand;
         if (SideboardCommand.testAPI()) {
             // new api
-            new SideboardCommand(this, manager).register(this);
+            sideboardCommand = new SideboardCommand(this, manager);
 
         } else {
             // legacy
             try {
                 Class<?> legacyClass = Class.forName(SideboardCommand.class.getPackage().getName() + "." + "SideboardCommandLegacy");
                 Constructor<?> constructor = legacyClass.getConstructor(SideboardPlugin.class, SideboardManager.class);
-                ((ICommand) constructor.newInstance(this, manager)).register(this);
+                sideboardCommand = ((ICommand) constructor.newInstance(this, manager));
 
             } catch (ReflectiveOperationException e) {
                 e.printStackTrace();
                 getLogger().warning("Failed to register command (legacy api)");
+                return;
             }
         }
+
+        commands.add(sideboardCommand);
+        commands.forEach(c -> c.register(this));
     }
 
     @Override
@@ -58,7 +64,8 @@ public class SideboardPlugin extends JavaPlugin implements Listener {
     @Override
     public void onDisable() {
         manager.unregister();
-        CommandAPI.unregister("sideboard", true);
+        commands.forEach(c -> c.unregister(this));
+        commands.clear();
     }
 
 
