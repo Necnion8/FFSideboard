@@ -1,5 +1,6 @@
 package com.gmail.necnionch.myplugin.sideboardperplayer.bukkit;
 
+import com.google.common.collect.Maps;
 import fr.mrmicky.fastboard.FastBoard;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
@@ -16,7 +17,7 @@ public class Sideboard {
     private final ScoreboardManager scoreManager;
     private @NotNull String titleJson;
     private final List<String> linesJson = new ArrayList<>();
-    private final Map<Player, PlayerBoard> boards = new HashMap<>();
+    private static final Map<Player, PlayerBoard> BOARDS = Maps.newConcurrentMap();
 
 
     public Sideboard(String name) {
@@ -50,7 +51,7 @@ public class Sideboard {
         }
 
         if (line <= linesJson.size()) {
-            linesJson.set(line-1, json);
+            linesJson.set(line - 1, json);
         } else {
             while (line - 1 > linesJson.size())
                 linesJson.add("\"\"");
@@ -60,7 +61,7 @@ public class Sideboard {
 
     public void insertLineJson(int line, @Nullable String json) {
         if (line <= linesJson.size()) {
-            linesJson.add(line-1, json);
+            linesJson.add(line - 1, json);
         } else {
             while (line - 1 > linesJson.size())
                 linesJson.add("\"\"");
@@ -82,23 +83,31 @@ public class Sideboard {
         removePlayer(player);
         PlayerBoard board = new PlayerBoard(player);
         board.register();
-        boards.put(player, board);
+        BOARDS.put(player, board);
     }
 
     public void removePlayer(Player player) {
-        PlayerBoard board = boards.remove(player);
+        PlayerBoard board = BOARDS.remove(player);
         if (board != null) {
             board.unregister();
         }
 
     }
 
+    public static boolean isShown(Player player) {
+        return BOARDS.containsKey(player);
+    }
+
+    public static Set<Player> getShownPlayers() {
+        return Collections.unmodifiableSet(BOARDS.keySet());
+    }
+
     public void unregister() {
-        new HashSet<>(boards.keySet()).forEach(this::removePlayer);
+        new HashSet<>(BOARDS.keySet()).forEach(this::removePlayer);
     }
 
     public void tick() {
-        boards.forEach((p, b) -> b.tick());
+        BOARDS.forEach((p, b) -> b.tick());
     }
 
 

@@ -25,7 +25,6 @@ repositories {
 
 }
 
-
 dependencies {
     compileOnly files("libs/CommandAPI-8.5.1.jar")
     compileOnly 'org.jetbrains:annotations:23.0.0'
@@ -33,10 +32,12 @@ dependencies {
 
     compileOnly files("libs/brigadier-1.0.18.jar")
     compileOnly files("libs/CommandExtensionLib-1.0.0-SNAPSHOT.jar")
+    compileOnly "com.comphenix.protocol:ProtocolLib:4.4.0";
 
     implementation 'fr.mrmicky:fastboard:1.2.1'
 
 }
+
 
 def targetJavaVersion = 8
 java {

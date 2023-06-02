@@ -3,6 +3,7 @@ package com.gmail.necnionch.myplugin.sideboardperplayer.bukkit;
 import com.gmail.necnionch.myplugin.commandextensionlib.bukkit.CommandExtensionLib;
 import com.gmail.necnionch.myplugin.sideboardperplayer.bukkit.commands.ICommand;
 import com.gmail.necnionch.myplugin.sideboardperplayer.bukkit.commands.SideboardCommand;
+import com.gmail.necnionch.myplugin.sideboardperplayer.bukkit.packet.PacketListener;
 import com.google.common.collect.Sets;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
@@ -26,6 +27,7 @@ public class SideboardPlugin extends JavaPlugin implements Listener {
     private static SideboardPlugin instance;
     private SideboardManager manager;
     private final Set<ICommand> commands = Sets.newHashSet();
+    private final PacketListener packetListener = new PacketListener(this);
 
     @Override
     public void onLoad() {
@@ -59,11 +61,13 @@ public class SideboardPlugin extends JavaPlugin implements Listener {
     public void onEnable() {
         getServer().getPluginManager().registerEvents(this, this);
         getServer().getScheduler().scheduleSyncRepeatingTask(this, manager, 0, 1);
+        packetListener.register();
     }
 
     @Override
     public void onDisable() {
         manager.unregister();
+        packetListener.unregister();
         commands.forEach(c -> c.unregister(this));
         commands.clear();
     }
