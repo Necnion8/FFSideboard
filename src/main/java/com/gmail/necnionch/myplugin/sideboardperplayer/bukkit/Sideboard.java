@@ -151,9 +151,11 @@ public class Sideboard {
             String title = SideboardPlugin.convertJsonToString(player, titleJson);
             board.updateTitle(title);
 
-            board.updateLines(linesJson.stream()
+            List<String> lines = linesJson.stream()
                     .map(line -> SideboardPlugin.convertJsonToString(player, line))
-                    .collect(Collectors.toList()));
+                    .collect(Collectors.toList());
+            Collections.reverse(lines);
+            board.updateLines(lines);
         }
 
         private void restoreDefaultBoard() {
