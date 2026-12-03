@@ -5,13 +5,11 @@ import com.gmail.necnionch.myplugin.sideboardperplayer.bukkit.packet.PacketListe
 import com.google.gson.JsonSyntaxException;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
-import org.bukkit.entity.Entity;
+import org.bukkit.command.CommandSender;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.plugin.java.JavaPlugin;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.util.logging.Level;
@@ -60,13 +58,13 @@ public class SideboardPlugin extends JavaPlugin implements Listener {
         return instance;
     }
 
-    public static Component convertJsonToString(@Nullable Entity target, @NotNull String json) throws IllegalArgumentException {
+    public static Component resolveComponent(CommandSender target, Component component) {
         try {
-            return FFUtil.deserializeComponentJson(json, target);
+            return FFUtil.resolveComponent(component, target);
         } catch (JsonSyntaxException | IOException e) {
             instance.getLogger().warning("Failed to parsing tellraw json: ");
             instance.getLogger().warning("  message: " + e.getMessage());
-            instance.getLogger().warning("  json   : " + json);
+            instance.getLogger().warning("  json   : " + component);
             instance.getLogger().log(Level.WARNING, "Exception trace:", e);
             return Component.text("JSON Error", NamedTextColor.DARK_RED);
         }

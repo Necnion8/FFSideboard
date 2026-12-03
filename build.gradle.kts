@@ -6,8 +6,7 @@ plugins {
 repositories {
     mavenCentral()
     maven("https://repo.papermc.io/repository/maven-public/")
-//    maven("https://oss.sonatype.org/content/groups/public/")
-//    maven("https://repo.dmulloy2.net/repository/public/")
+    maven("https://repo.viaversion.com")
 }
 
 dependencies {
@@ -17,6 +16,7 @@ dependencies {
     // External plugins
     compileOnly("net.dmulloy2:ProtocolLib:5.4.0")
     compileOnly(files("libs/FunctionForge-1.0.0.jar"))
+    compileOnly("com.viaversion:viaversion-api:5.12.3")
 
     // Libraries bundled into the plugin
     implementation("fr.mrmicky:fastboard:2.2.2")

@@ -1,9 +1,11 @@
-name: SideboardPerPlayer
+name: FFSideboard
 version: '${version}'
 main: com.gmail.necnionch.myplugin.sideboardperplayer.bukkit.SideboardPlugin
 bootstrapper: com.gmail.necnionch.myplugin.sideboardperplayer.bukkit.SideboardPluginBootstrap
 api-version: '1.21'
-authors: [Necnion8]
+authors: [ Necnion8 ]
+website: https://github.com/Necnion8/FFSideboard
+description: FunctionForge にスコアボード機能を拡張するアドオン
 
 dependencies:
   bootstrap:
@@ -21,4 +23,9 @@ dependencies:
     ProtocolLib:
       load: BEFORE
       required: true
+      join-classpath: true
+
+    ViaVersion:
+      load: BEFORE
+      required: false
       join-classpath: true

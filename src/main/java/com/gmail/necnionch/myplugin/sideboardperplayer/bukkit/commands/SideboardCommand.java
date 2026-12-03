@@ -1,7 +1,7 @@
 package com.gmail.necnionch.myplugin.sideboardperplayer.bukkit.commands;
 
+import com.gmail.necnionch.myplugin.functionforge.bukkit.util.ComponentArgument;
 import com.gmail.necnionch.myplugin.functionforge.bukkit.util.FFCommandSourceStack;
-import com.gmail.necnionch.myplugin.functionforge.bukkit.util.FFUtil;
 import com.gmail.necnionch.myplugin.sideboardperplayer.bukkit.Sideboard;
 import com.gmail.necnionch.myplugin.sideboardperplayer.bukkit.SideboardManager;
 import com.mojang.brigadier.Command;
@@ -17,11 +17,8 @@ import io.papermc.paper.command.brigadier.Commands;
 import io.papermc.paper.command.brigadier.argument.ArgumentTypes;
 import io.papermc.paper.command.brigadier.argument.resolvers.selector.PlayerSelectorArgumentResolver;
 import net.kyori.adventure.text.Component;
-import org.bukkit.command.CommandSender;
-import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 
-import java.io.IOException;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Stream;
@@ -36,19 +33,12 @@ public class SideboardCommand {
         mgr = manager;
     }
 
-    private boolean isEnabledPlugin() {
-//        SideboardPlugin plugin = SideboardPlugin.getInstance();
-//        return plugin != null && plugin.isEnabled();
-        return true;
-    }
-
     // --------------------------------------------------
     // Command tree
     // --------------------------------------------------
 
     public void create(LiteralArgumentBuilder<CommandSourceStack> b) {
         b.then(Commands.literal(CMD_NAME)
-//                .requires(s -> isEnabledPlugin())
                 .then(Commands.literal("addboard")
                         .then(Commands.argument("boardName", StringArgumentType.word())
                                 .executes(this::executeAddBoard)
@@ -63,7 +53,7 @@ public class SideboardCommand {
                 .then(Commands.literal("settitle")
                         .then(Commands.argument("boardName", StringArgumentType.word())
                                 .suggests(this::suggestBoardNames)
-                                .then(Commands.argument("json", StringArgumentType.greedyString())
+                                .then(Commands.argument("json", new ComponentArgument())
                                         .executes(this::executeSetTitle)
                                 )
                         )
@@ -72,7 +62,7 @@ public class SideboardCommand {
                         .then(Commands.argument("boardName", StringArgumentType.word())
                                 .suggests(this::suggestBoardNames)
                                 .then(Commands.argument("line", IntegerArgumentType.integer(1, 15))
-                                        .then(Commands.argument("json", StringArgumentType.greedyString())
+                                        .then(Commands.argument("json", new ComponentArgument())
                                                 .executes(this::executeSetLine)
                                         )
                                 )
@@ -90,7 +80,7 @@ public class SideboardCommand {
                         .then(Commands.argument("boardName", StringArgumentType.word())
                                 .suggests(this::suggestBoardNames)
                                 .then(Commands.argument("line", IntegerArgumentType.integer(1, 15))
-                                        .then(Commands.argument("json", StringArgumentType.greedyString())
+                                        .then(Commands.argument("json", new ComponentArgument())
                                                 .executes(this::executeInsertLine)
                                         )
                                 )
@@ -145,15 +135,6 @@ public class SideboardCommand {
         getSource(context).sendSuccess(Component.text(message));
     }
 
-    private void handleJsonException(CommandContext<CommandSourceStack> context, Exception exception) throws CommandSyntaxException {
-        if (exception.getCause() instanceof CommandSyntaxException syntaxException) {
-            throw syntaxException;
-        }
-
-        String message = exception.getMessage();
-        sendFailure(context, message != null && !message.isBlank() ? "JSONの解析に失敗しました: " + message : "JSONの解析に失敗しました。");
-    }
-
     // --------------------------------------------------
     // Add board
     // --------------------------------------------------
@@ -192,63 +173,39 @@ public class SideboardCommand {
     // Set title
     // --------------------------------------------------
 
-    private int executeSetTitle(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+    private int executeSetTitle(CommandContext<CommandSourceStack> context) {
         String boardName = StringArgumentType.getString(context, "boardName");
-        String json = StringArgumentType.getString(context, "json");
+        Component component = context.getArgument("json", Component.class);
 
-        try {
-            Sideboard board = mgr.getBoard(boardName);
-            if (board == null) {
-                sendFailure(context, "そのボードは存在しません。");
-                return 0;
-            }
-
-            CommandSender sender = context.getSource().getSender();
-            if (sender instanceof Entity entity) {
-                FFUtil.deserializeComponentJson(json, sender, entity);
-            }
-
-            board.setTitleJson(json);
-
-            sendSuccess(context, "タイトルを変更しました。");
-            return Command.SINGLE_SUCCESS;
-
-        } catch (IllegalArgumentException | IOException e) {
-            handleJsonException(context, e);
+        Sideboard board = mgr.getBoard(boardName);
+        if (board == null) {
+            sendFailure(context, "そのボードは存在しません。");
             return 0;
         }
+
+        board.setTitle(component);
+        sendSuccess(context, "タイトルを変更しました。");
+        return Command.SINGLE_SUCCESS;
     }
 
     // --------------------------------------------------
     // Set line
     // --------------------------------------------------
 
-    private int executeSetLine(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+    private int executeSetLine(CommandContext<CommandSourceStack> context) {
         String boardName = StringArgumentType.getString(context, "boardName");
         int line = IntegerArgumentType.getInteger(context, "line");
-        String json = StringArgumentType.getString(context, "json");
+        Component component = context.getArgument("json", Component.class);
 
-        try {
-            Sideboard board = mgr.getBoard(boardName);
-            if (board == null) {
-                sendFailure(context, "そのボードは存在しません。");
-                return 0;
-            }
-
-            CommandSender sender = context.getSource().getSender();
-            if (sender instanceof Entity entity) {
-                FFUtil.deserializeComponentJson(json, sender, entity);
-            }
-
-            board.setLineJson(line, json);
-
-            sendSuccess(context, "ラインテキストを変更しました。");
-            return Command.SINGLE_SUCCESS;
-
-        } catch (IllegalArgumentException | IOException e) {
-            handleJsonException(context, e);
+        Sideboard board = mgr.getBoard(boardName);
+        if (board == null) {
+            sendFailure(context, "そのボードは存在しません。");
             return 0;
         }
+
+        board.setLine(line, component);
+        sendSuccess(context, "ラインテキストを変更しました。");
+        return Command.SINGLE_SUCCESS;
     }
 
     // --------------------------------------------------
@@ -265,8 +222,7 @@ public class SideboardCommand {
             return 0;
         }
 
-        board.setLineJson(line, null);
-
+        board.setLine(line, null);
         sendSuccess(context, "ラインを削除しました。");
         return Command.SINGLE_SUCCESS;
     }
@@ -275,32 +231,20 @@ public class SideboardCommand {
     // Insert line
     // --------------------------------------------------
 
-    private int executeInsertLine(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+    private int executeInsertLine(CommandContext<CommandSourceStack> context) {
         String boardName = StringArgumentType.getString(context, "boardName");
         int line = IntegerArgumentType.getInteger(context, "line");
-        String json = StringArgumentType.getString(context, "json");
+        Component component = context.getArgument("json", Component.class);
 
-        try {
-            Sideboard board = mgr.getBoard(boardName);
-            if (board == null) {
-                sendFailure(context, "そのボードは存在しません。");
-                return 0;
-            }
-
-            CommandSender sender = context.getSource().getSender();
-            if (sender instanceof Entity entity) {
-                FFUtil.deserializeComponentJson(json, sender, entity);
-            }
-
-            board.insertLineJson(line, json);
-
-            sendSuccess(context, "ラインテキストを変更しました。");
-            return Command.SINGLE_SUCCESS;
-
-        } catch (IllegalArgumentException | IOException e) {
-            handleJsonException(context, e);
+        Sideboard board = mgr.getBoard(boardName);
+        if (board == null) {
+            sendFailure(context, "そのボードは存在しません。");
             return 0;
         }
+
+        board.insertLine(line, component);
+        sendSuccess(context, "ラインテキストを変更しました。");
+        return Command.SINGLE_SUCCESS;
     }
 
     // --------------------------------------------------

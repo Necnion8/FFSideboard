@@ -1,5 +1,6 @@
 package com.gmail.necnionch.myplugin.sideboardperplayer.bukkit;
 
+import com.gmail.necnionch.myplugin.sideboardperplayer.lib.CompatibleFastBoard;
 import com.google.common.collect.Maps;
 import fr.mrmicky.fastboard.adventure.FastBoard;
 import net.kyori.adventure.text.Component;
@@ -16,14 +17,14 @@ import java.util.stream.Collectors;
 public class Sideboard {
     private final String name;
     private final ScoreboardManager scoreManager;
-    private @NotNull String titleJson;
-    private final List<String> linesJson = new ArrayList<>();
+    private @NotNull Component titleComponent;
+    private final List<Component> lineComponents = new ArrayList<>();
     private static final Map<Player, PlayerBoard> BOARDS = Maps.newConcurrentMap();
 
 
     public Sideboard(String name) {
         this.name = name;
-        this.titleJson = "\"" + name.replaceAll("\\\\", "") + "\"";
+        this.titleComponent = Component.text(name);
         scoreManager = Bukkit.getScoreboardManager();
     }
 
@@ -31,52 +32,48 @@ public class Sideboard {
         return name;
     }
 
-    public void setTitleJson(@Nullable String json) {
-        if (json != null) {
-            this.titleJson = json;
-        } else {
-            this.titleJson = "\"" + name.replaceAll("\\\\", "") + "\"";
-        }
+    public void setTitle(@Nullable Component component) {
+        this.titleComponent = component != null ? component : Component.text(name);
     }
 
-    public @NotNull String getTitleJson() {
-        return titleJson;
+    public @NotNull Component getTitle() {
+        return titleComponent;
     }
 
-    public void setLineJson(int line, @Nullable String json) {
-        if (json == null) {
-            if (line <= linesJson.size()) {
-                linesJson.remove(line - 1);
+    public void setLine(int line, @Nullable Component component) {
+        if (component == null) {
+            if (line <= lineComponents.size()) {
+                lineComponents.remove(line - 1);
             }
             return;
         }
 
-        if (line <= linesJson.size()) {
-            linesJson.set(line - 1, json);
+        if (line <= lineComponents.size()) {
+            lineComponents.set(line - 1, component);
         } else {
-            while (line - 1 > linesJson.size())
-                linesJson.add("\"\"");
-            linesJson.add(json);
+            while (line - 1 > lineComponents.size())
+                lineComponents.add(Component.empty());
+            lineComponents.add(component);
         }
     }
 
-    public void insertLineJson(int line, @Nullable String json) {
-        if (line <= linesJson.size()) {
-            linesJson.add(line - 1, json);
+    public void insertLine(int line, @Nullable Component component) {
+        if (line <= lineComponents.size()) {
+            lineComponents.add(line - 1, component);
         } else {
-            while (line - 1 > linesJson.size())
-                linesJson.add("\"\"");
-            linesJson.add(json);
+            while (line - 1 > lineComponents.size())
+                lineComponents.add(Component.empty());
+            lineComponents.add(component);
         }
 
-        while (linesJson.size() > 15)
-            linesJson.remove(15);
+        while (lineComponents.size() > 15)
+            lineComponents.remove(15);
 
     }
 
 
-    public String[] getLinesJson() {
-        return linesJson.toArray(new String[0]);
+    public Component[] getLines() {
+        return lineComponents.toArray(new Component[0]);
     }
 
 
@@ -123,7 +120,7 @@ public class Sideboard {
         private final Player player;
 
         public PlayerBoard(Player player) {
-            board = new FastBoard(player);
+            this.board = new CompatibleFastBoard(player);
             this.player = player;
         }
 
@@ -149,11 +146,11 @@ public class Sideboard {
 
 
         private void updateBoard() {
-            Component title = SideboardPlugin.convertJsonToString(player, titleJson);
+            Component title = SideboardPlugin.resolveComponent(player, titleComponent);
             board.updateTitle(title);
 
-            List<Component> lines = linesJson.stream()
-                    .map(line -> SideboardPlugin.convertJsonToString(player, line))
+            List<Component> lines = lineComponents.stream()
+                    .map(line -> SideboardPlugin.resolveComponent(player, line))
                     .collect(Collectors.toList());
             Collections.reverse(lines);
             board.updateLines(lines);
