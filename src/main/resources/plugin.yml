@@ -1,7 +1,0 @@
-name: SideboardPerPlayer
-version: '${version}'
-main: com.gmail.necnionch.myplugin.sideboardperplayer.bukkit.SideboardPlugin
-api-version: 1.13
-authors: [Necnion8]
-depend: [CommandAPI, ProtocolLib, CommandExtensionLib]
-load: STARTUP

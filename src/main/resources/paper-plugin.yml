@@ -1,0 +1,24 @@
+name: SideboardPerPlayer
+version: '${version}'
+main: com.gmail.necnionch.myplugin.sideboardperplayer.bukkit.SideboardPlugin
+bootstrapper: com.gmail.necnionch.myplugin.sideboardperplayer.bukkit.SideboardPluginBootstrap
+api-version: '1.21'
+authors: [Necnion8]
+
+dependencies:
+  bootstrap:
+    FunctionForge:
+      load: BEFORE
+      required: true
+      join-classpath: true
+
+  server:
+    FunctionForge:
+      load: BEFORE
+      required: true
+      join-classpath: true
+
+    ProtocolLib:
+      load: BEFORE
+      required: true
+      join-classpath: true

@@ -1,7 +1,8 @@
 package com.gmail.necnionch.myplugin.sideboardperplayer.bukkit;
 
 import com.google.common.collect.Maps;
-import fr.mrmicky.fastboard.FastBoard;
+import fr.mrmicky.fastboard.adventure.FastBoard;
+import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.scoreboard.DisplaySlot;
@@ -148,10 +149,10 @@ public class Sideboard {
 
 
         private void updateBoard() {
-            String title = SideboardPlugin.convertJsonToString(player, titleJson);
+            Component title = SideboardPlugin.convertJsonToString(player, titleJson);
             board.updateTitle(title);
 
-            List<String> lines = linesJson.stream()
+            List<Component> lines = linesJson.stream()
                     .map(line -> SideboardPlugin.convertJsonToString(player, line))
                     .collect(Collectors.toList());
             Collections.reverse(lines);

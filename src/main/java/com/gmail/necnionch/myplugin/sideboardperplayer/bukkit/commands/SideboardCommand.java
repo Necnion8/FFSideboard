@@ -1,353 +1,350 @@
 package com.gmail.necnionch.myplugin.sideboardperplayer.bukkit.commands;
 
-import com.gmail.necnionch.myplugin.commandextensionlib.bukkit.CommandExtensionLib;
+import com.gmail.necnionch.myplugin.functionforge.bukkit.util.FFCommandSourceStack;
+import com.gmail.necnionch.myplugin.functionforge.bukkit.util.FFUtil;
 import com.gmail.necnionch.myplugin.sideboardperplayer.bukkit.Sideboard;
 import com.gmail.necnionch.myplugin.sideboardperplayer.bukkit.SideboardManager;
-import com.gmail.necnionch.myplugin.sideboardperplayer.bukkit.SideboardPlugin;
-import com.mojang.brigadier.exceptions.CommandExceptionType;
+import com.mojang.brigadier.Command;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
-import dev.jorel.commandapi.CommandAPI;
-import dev.jorel.commandapi.CommandAPICommand;
-import dev.jorel.commandapi.arguments.*;
-import dev.jorel.commandapi.exceptions.WrapperCommandSyntaxException;
-import dev.jorel.commandapi.wrappers.NativeProxyCommandSender;
-import net.md_5.bungee.api.ChatColor;
-import net.md_5.bungee.api.chat.BaseComponent;
-import net.md_5.bungee.api.chat.ComponentBuilder;
-import net.md_5.bungee.api.chat.TextComponent;
-import net.md_5.bungee.api.chat.TranslatableComponent;
+import com.mojang.brigadier.suggestion.Suggestions;
+import com.mojang.brigadier.suggestion.SuggestionsBuilder;
+import io.papermc.paper.command.brigadier.CommandSourceStack;
+import io.papermc.paper.command.brigadier.Commands;
+import io.papermc.paper.command.brigadier.argument.ArgumentTypes;
+import io.papermc.paper.command.brigadier.argument.resolvers.selector.PlayerSelectorArgumentResolver;
+import net.kyori.adventure.text.Component;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
-import org.bukkit.plugin.java.JavaPlugin;
 
+import java.io.IOException;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.stream.Stream;
 
+public class SideboardCommand {
 
-public class SideboardCommand implements ICommand {
     public static final String CMD_NAME = "sideboard";
+
     private final SideboardManager mgr;
 
-    public SideboardCommand(SideboardPlugin plugin, SideboardManager manager) {
+    public SideboardCommand(SideboardManager manager) {
         mgr = manager;
     }
 
-    public static boolean testAPI() {
-        try {  // test CommandAPI 8.x
-            ArgumentSuggestions.strings(i -> new String[0]);
-        } catch (Throwable e) {
-            return false;
-        }
+    private boolean isEnabledPlugin() {
+//        SideboardPlugin plugin = SideboardPlugin.getInstance();
+//        return plugin != null && plugin.isEnabled();
         return true;
     }
 
-    @Override
-    public void register(JavaPlugin owner) {
-        ArgumentSuggestions boardNameSuggestion = ArgumentSuggestions.strings(i -> getBoardNames());
+    // --------------------------------------------------
+    // Command tree
+    // --------------------------------------------------
 
-        new CommandAPICommand(CMD_NAME)
-                .withPermission("sideboardperplayer.command.sideboard")
-                .withSubcommand(new CommandAPICommand("addboard")
-                        .withArguments(new StringArgument("boardName"))
-                        .executes(this::execAddBoard)
-                )
-                .withSubcommand(new CommandAPICommand("removeboard")
-                        .withArguments(new StringArgument("boardName").replaceSuggestions(boardNameSuggestion))
-                        .executes(this::execRemoveBoard)
-                )
-                .withSubcommand(new CommandAPICommand("settitle")
-                        .withArguments(
-                                new StringArgument("boardName").replaceSuggestions(boardNameSuggestion),
-                                new GreedyStringArgument("json")
+    public void create(LiteralArgumentBuilder<CommandSourceStack> b) {
+        b.then(Commands.literal(CMD_NAME)
+//                .requires(s -> isEnabledPlugin())
+                .then(Commands.literal("addboard")
+                        .then(Commands.argument("boardName", StringArgumentType.word())
+                                .executes(this::executeAddBoard)
                         )
-                        .executes(this::execSetTitle)
                 )
-                .withSubcommand(new CommandAPICommand("setline")
-                        .withArguments(
-                                new StringArgument("boardName").replaceSuggestions(boardNameSuggestion),
-                                new IntegerArgument("line", 1, 15),
-                                new GreedyStringArgument("json")
+                .then(Commands.literal("removeboard")
+                        .then(Commands.argument("boardName", StringArgumentType.word())
+                                .suggests(this::suggestBoardNames)
+                                .executes(this::executeRemoveBoard)
                         )
-                        .executes(this::execSetLine)
                 )
-                .withSubcommand(new CommandAPICommand("removeline")
-                        .withArguments(
-                                new StringArgument("boardName").replaceSuggestions(boardNameSuggestion),
-                                new IntegerArgument("line", 1, 15)
+                .then(Commands.literal("settitle")
+                        .then(Commands.argument("boardName", StringArgumentType.word())
+                                .suggests(this::suggestBoardNames)
+                                .then(Commands.argument("json", StringArgumentType.greedyString())
+                                        .executes(this::executeSetTitle)
+                                )
                         )
-                        .executes(this::execRemoveLine)
                 )
-                .withSubcommand(new CommandAPICommand("insertline")
-                        .withArguments(
-                                new StringArgument("boardName").replaceSuggestions(boardNameSuggestion),
-                                new IntegerArgument("line", 1, 15),
-                                new GreedyStringArgument("json")
+                .then(Commands.literal("setline")
+                        .then(Commands.argument("boardName", StringArgumentType.word())
+                                .suggests(this::suggestBoardNames)
+                                .then(Commands.argument("line", IntegerArgumentType.integer(1, 15))
+                                        .then(Commands.argument("json", StringArgumentType.greedyString())
+                                                .executes(this::executeSetLine)
+                                        )
+                                )
                         )
-                        .executes(this::execInsertLine)
                 )
-                .withSubcommand(new CommandAPICommand("show")
-                            .withArguments(
-                                    new EntitySelectorArgument<Entity>("targets", EntitySelector.MANY_ENTITIES),
-                                    new StringArgument("boardName").replaceSuggestions(boardNameSuggestion)
-                            )
-                            .executes(this::execShow)
-                    )
-                .withSubcommand(new CommandAPICommand("hide")
-                        .withArguments(
-                                new EntitySelectorArgument<Entity>("targets", EntitySelector.MANY_PLAYERS)
+                .then(Commands.literal("removeline")
+                        .then(Commands.argument("boardName", StringArgumentType.word())
+                                .suggests(this::suggestBoardNames)
+                                .then(Commands.argument("line", IntegerArgumentType.integer(1, 15))
+                                        .executes(this::executeRemoveLine)
+                                )
                         )
-                        .executes(this::execHide)
                 )
-                .withSubcommand(new CommandAPICommand("json")
-                        .withArguments(new GreedyStringArgument("json"))
-                        .executesNative(this::execTestJson)
+                .then(Commands.literal("insertline")
+                        .then(Commands.argument("boardName", StringArgumentType.word())
+                                .suggests(this::suggestBoardNames)
+                                .then(Commands.argument("line", IntegerArgumentType.integer(1, 15))
+                                        .then(Commands.argument("json", StringArgumentType.greedyString())
+                                                .executes(this::executeInsertLine)
+                                        )
+                                )
+                        )
                 )
-                .register();
-
+                .then(Commands.literal("show")
+                        .then(Commands.argument("targets", ArgumentTypes.players())
+                                .then(Commands.argument("boardName", StringArgumentType.word())
+                                        .suggests(this::suggestBoardNames)
+                                        .executes(this::executeShow)
+                                )
+                        )
+                )
+                .then(Commands.literal("hide")
+                        .then(Commands.argument("targets", ArgumentTypes.players())
+                                .executes(this::executeHide)
+                        )
+                )
+        );
     }
 
-    @Override
-    public void unregister(JavaPlugin owner) {
-        CommandAPI.unregister(CMD_NAME, true);
+    // --------------------------------------------------
+    // Suggestions
+    // --------------------------------------------------
+
+    private CompletableFuture<Suggestions> suggestBoardNames(CommandContext<CommandSourceStack> context, SuggestionsBuilder builder) {
+        for (String name : getBoardNames()) {
+            builder.suggest(name);
+        }
+        return builder.buildFuture();
     }
 
     private String[] getBoardNames() {
-        return Stream.of(mgr.getBoards()).map(Sideboard::getName).toArray(String[]::new);
+        return Stream.of(mgr.getBoards())
+                .map(Sideboard::getName)
+                .toArray(String[]::new);
     }
 
+    // --------------------------------------------------
+    // Command source
+    // --------------------------------------------------
 
-    private void execAddBoard(CommandSender sender, Object[] objects) {
-        try {
-            String boardName = (String) objects[0];
+    private FFCommandSourceStack getSource(CommandContext<CommandSourceStack> context) {
+        return FFCommandSourceStack.of(context.getSource());
+    }
 
-            if (mgr.getBoard(boardName) != null) {
-                sender.spigot().sendMessage(new ComponentBuilder("既に存在する名前です。").color(ChatColor.RED).create());
-                return;
-            }
+    private void sendFailure(CommandContext<CommandSourceStack> context, String message) {
+        getSource(context).sendFailure(Component.text(message));
+    }
 
-            Sideboard board = mgr.addBoard(boardName);
-            sender.spigot().sendMessage(new TextComponent("新しいボード " + board.getName() + " を追加しました。"));
+    private void sendSuccess(CommandContext<CommandSourceStack> context, String message) {
+        getSource(context).sendSuccess(Component.text(message));
+    }
 
-
-        } catch (Throwable e) {
-            e.printStackTrace();
-            BaseComponent component = new TranslatableComponent("command.failed");
-            component.setColor(ChatColor.RED);
-            sender.spigot().sendMessage(component);
+    private void handleJsonException(CommandContext<CommandSourceStack> context, Exception exception) throws CommandSyntaxException {
+        if (exception.getCause() instanceof CommandSyntaxException syntaxException) {
+            throw syntaxException;
         }
+
+        String message = exception.getMessage();
+        sendFailure(context, message != null && !message.isBlank() ? "JSONの解析に失敗しました: " + message : "JSONの解析に失敗しました。");
     }
 
-    private void execRemoveBoard(CommandSender sender, Object[] objects) {
-        try {
-            String boardName = (String) objects[0];
+    // --------------------------------------------------
+    // Add board
+    // --------------------------------------------------
 
-            if (mgr.removeBoard(boardName) != null) {
-                sender.spigot().sendMessage(new TextComponent("ボード " + boardName + " を削除しました。"));
-                return;
-            }
+    private int executeAddBoard(CommandContext<CommandSourceStack> context) {
+        String boardName = StringArgumentType.getString(context, "boardName");
 
-            sender.spigot().sendMessage(new ComponentBuilder("そのボードは存在しません。").color(ChatColor.RED).create());
-
-
-        } catch (Throwable e) {
-            e.printStackTrace();
-            BaseComponent component = new TranslatableComponent("command.failed");
-            component.setColor(ChatColor.RED);
-            sender.spigot().sendMessage(component);
+        if (mgr.getBoard(boardName) != null) {
+            sendFailure(context, "既に存在する名前です。");
+            return 0;
         }
+
+        Sideboard board = mgr.addBoard(boardName);
+
+        sendSuccess(context, "新しいボード " + board.getName() + " を追加しました。");
+        return Command.SINGLE_SUCCESS;
     }
 
-    private void execSetTitle(CommandSender sender, Object[] objects) throws WrapperCommandSyntaxException {
+    // --------------------------------------------------
+    // Remove board
+    // --------------------------------------------------
+
+    private int executeRemoveBoard( CommandContext<CommandSourceStack> context) {
+        String boardName = StringArgumentType.getString( context, "boardName");
+
+        if (mgr.removeBoard(boardName) == null) {
+            sendFailure(context, "そのボードは存在しません。");
+            return 0;
+        }
+
+        sendSuccess(context, "ボード " + boardName + " を削除しました。");
+        return Command.SINGLE_SUCCESS;
+    }
+
+    // --------------------------------------------------
+    // Set title
+    // --------------------------------------------------
+
+    private int executeSetTitle(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+        String boardName = StringArgumentType.getString(context, "boardName");
+        String json = StringArgumentType.getString(context, "json");
+
         try {
-            String boardName = (String) objects[0];
-            String json = (String) objects[1];
             Sideboard board = mgr.getBoard(boardName);
-
             if (board == null) {
-                sender.spigot().sendMessage(new ComponentBuilder("そのボードはありません。").color(ChatColor.RED).create());
-                return;
+                sendFailure(context, "そのボードは存在しません。");
+                return 0;
             }
 
-            if (sender instanceof Entity)
-                CommandExtensionLib.getAPI().parseTellrawJson(sender, (Entity) sender, json);
+            CommandSender sender = context.getSource().getSender();
+            if (sender instanceof Entity entity) {
+                FFUtil.deserializeComponentJson(json, sender, entity);
+            }
 
             board.setTitleJson(json);
-            sender.spigot().sendMessage(new TextComponent("タイトルを変更しました。"));
 
-        } catch (IllegalArgumentException e) {
-            if (e.getCause() instanceof CommandSyntaxException)
-                throw new WrapperCommandSyntaxException(((CommandSyntaxException) e.getCause()));
-            throw e;
+            sendSuccess(context, "タイトルを変更しました。");
+            return Command.SINGLE_SUCCESS;
 
-        } catch (Throwable e) {
-            e.printStackTrace();
-            BaseComponent component = new TranslatableComponent("command.failed");
-            component.setColor(ChatColor.RED);
-            sender.spigot().sendMessage(component);
+        } catch (IllegalArgumentException | IOException e) {
+            handleJsonException(context, e);
+            return 0;
         }
     }
 
-    private void execSetLine(CommandSender sender, Object[] objects) throws WrapperCommandSyntaxException {
+    // --------------------------------------------------
+    // Set line
+    // --------------------------------------------------
+
+    private int executeSetLine(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+        String boardName = StringArgumentType.getString(context, "boardName");
+        int line = IntegerArgumentType.getInteger(context, "line");
+        String json = StringArgumentType.getString(context, "json");
+
         try {
-            String boardName = (String) objects[0];
-            int line = (int) objects[1];
-            String json = (String) objects[2];
-
             Sideboard board = mgr.getBoard(boardName);
-
             if (board == null) {
-                sender.spigot().sendMessage(new ComponentBuilder("そのボードはありません。").color(ChatColor.RED).create());
-                return;
+                sendFailure(context, "そのボードは存在しません。");
+                return 0;
             }
 
-            if (sender instanceof Entity)
-                CommandExtensionLib.getAPI().parseTellrawJson(sender, (Entity) sender, json);
+            CommandSender sender = context.getSource().getSender();
+            if (sender instanceof Entity entity) {
+                FFUtil.deserializeComponentJson(json, sender, entity);
+            }
 
             board.setLineJson(line, json);
-            sender.spigot().sendMessage(new TextComponent("ラインテキストを変更しました。"));
 
+            sendSuccess(context, "ラインテキストを変更しました。");
+            return Command.SINGLE_SUCCESS;
 
-        } catch (IllegalArgumentException e) {
-            if (e.getCause() instanceof CommandSyntaxException)
-                throw new WrapperCommandSyntaxException(((CommandSyntaxException) e.getCause()));
-            throw e;
-
-        } catch (Throwable e) {
-            e.printStackTrace();
-            BaseComponent component = new TranslatableComponent("command.failed");
-            component.setColor(ChatColor.RED);
-            sender.spigot().sendMessage(component);
+        } catch (IllegalArgumentException | IOException e) {
+            handleJsonException(context, e);
+            return 0;
         }
     }
 
-    private void execRemoveLine(CommandSender sender, Object[] objects) {
-        try {
-            String boardName = (String) objects[0];
-            int line = (int) objects[1];
+    // --------------------------------------------------
+    // Remove line
+    // --------------------------------------------------
 
-            Sideboard board = mgr.getBoard(boardName);
+    private int executeRemoveLine(CommandContext<CommandSourceStack> context) {
+        String boardName = StringArgumentType.getString(context, "boardName");
+        int line = IntegerArgumentType.getInteger(context, "line");
 
-            if (board == null) {
-                sender.spigot().sendMessage(new ComponentBuilder("そのボードはありません。").color(ChatColor.RED).create());
-                return;
-            }
-
-            board.setLineJson(line, null);
-            sender.spigot().sendMessage(new TextComponent("ラインを削除しました。"));
-
-
-        } catch (Throwable e) {
-            e.printStackTrace();
-            BaseComponent component = new TranslatableComponent("command.failed");
-            component.setColor(ChatColor.RED);
-            sender.spigot().sendMessage(component);
+        Sideboard board = mgr.getBoard(boardName);
+        if (board == null) {
+            sendFailure(context, "そのボードは存在しません。");
+            return 0;
         }
+
+        board.setLineJson(line, null);
+
+        sendSuccess(context, "ラインを削除しました。");
+        return Command.SINGLE_SUCCESS;
     }
 
-    private void execInsertLine(CommandSender sender, Object[] objects) throws WrapperCommandSyntaxException {
+    // --------------------------------------------------
+    // Insert line
+    // --------------------------------------------------
+
+    private int executeInsertLine(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+        String boardName = StringArgumentType.getString(context, "boardName");
+        int line = IntegerArgumentType.getInteger(context, "line");
+        String json = StringArgumentType.getString(context, "json");
+
         try {
-            String boardName = (String) objects[0];
-            int line = (int) objects[1];
-            String json = (String) objects[2];
-
             Sideboard board = mgr.getBoard(boardName);
-
             if (board == null) {
-                sender.spigot().sendMessage(new ComponentBuilder("そのボードはありません。").color(ChatColor.RED).create());
-                return;
+                sendFailure(context, "そのボードは存在しません。");
+                return 0;
             }
 
-            if (sender instanceof Entity)
-                CommandExtensionLib.getAPI().parseTellrawJson(sender, (Entity) sender, json);
+            CommandSender sender = context.getSource().getSender();
+            if (sender instanceof Entity entity) {
+                FFUtil.deserializeComponentJson(json, sender, entity);
+            }
 
             board.insertLineJson(line, json);
-            sender.spigot().sendMessage(new TextComponent("ラインテキストを変更しました。"));
 
+            sendSuccess(context, "ラインテキストを変更しました。");
+            return Command.SINGLE_SUCCESS;
 
-        } catch (IllegalArgumentException e) {
-            if (e.getCause() instanceof CommandSyntaxException)
-                throw new WrapperCommandSyntaxException(((CommandSyntaxException) e.getCause()));
-            throw e;
-
-        } catch (Throwable e) {
-            e.printStackTrace();
-            BaseComponent component = new TranslatableComponent("command.failed");
-            component.setColor(ChatColor.RED);
-            sender.spigot().sendMessage(component);
+        } catch (IllegalArgumentException | IOException e) {
+            handleJsonException(context, e);
+            return 0;
         }
     }
 
-    private void execShow(CommandSender sender, Object[] objects) {
-        try {
-            //noinspection unchecked
-            List<Player> players = (List<Player>) objects[0];
-            String boardName = (String) objects[1];
+    // --------------------------------------------------
+    // Show board
+    // --------------------------------------------------
 
-            Sideboard board = mgr.getBoard(boardName);
+    private int executeShow(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+        String boardName = StringArgumentType.getString( context, "boardName");
+        List<Player> players = context.getArgument("targets", PlayerSelectorArgumentResolver.class)
+                .resolve(context.getSource())
+                .stream()
+                .toList();
 
-            if (board == null) {
-                sender.spigot().sendMessage(new ComponentBuilder("そのボードはありません。").color(ChatColor.RED).create());
-                return;
-            }
-
-            for (Player p : players) {
-                mgr.removePlayerBoard(p);
-                board.addPlayer(p);
-            }
-            sender.spigot().sendMessage(new TextComponent("表示するプレイヤーを変更しました。"));
-
-
-        } catch (Throwable e) {
-            e.printStackTrace();
-            BaseComponent component = new TranslatableComponent("command.failed");
-            component.setColor(ChatColor.RED);
-            sender.spigot().sendMessage(component);
+        Sideboard board = mgr.getBoard(boardName);
+        if (board == null) {
+            sendFailure(context, "そのボードは存在しません。");
+            return 0;
         }
+
+        for (Player player : players) {
+            mgr.removePlayerBoard(player);
+            board.addPlayer(player);
+        }
+
+        sendSuccess(context, "表示するプレイヤーを変更しました。");
+        return Command.SINGLE_SUCCESS;
     }
 
-    private void execHide(CommandSender sender, Object[] objects) {
-        try {
-            //noinspection unchecked
-            List<Player> players = (List<Player>) objects[0];
+    // --------------------------------------------------
+    // Hide board
+    // --------------------------------------------------
 
-            for (Player p : players)
-                mgr.removePlayerBoard(p);
-            sender.spigot().sendMessage(new TextComponent("表示するプレイヤーを変更しました。"));
+    private int executeHide(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+        List<Player> players = context.getArgument("targets", PlayerSelectorArgumentResolver.class)
+                .resolve(context.getSource())
+                .stream()
+                .toList();
 
-
-        } catch (Throwable e) {
-            e.printStackTrace();
-            BaseComponent component = new TranslatableComponent("command.failed");
-            component.setColor(ChatColor.RED);
-            sender.spigot().sendMessage(component);
-        }
-    }
-
-
-    private String execTestJson(NativeProxyCommandSender sender, Object[] objects) throws WrapperCommandSyntaxException {
-        String json = (String) objects[0];
-        String text;
-
-        Entity target;
-        if (sender.getCallee() instanceof Entity) {
-            target = (Entity) sender.getCallee();
-        } else if (sender.getCaller() instanceof Entity) {
-            target = (Entity) sender.getCaller();
-        } else {
-            throw new WrapperCommandSyntaxException(new CommandSyntaxException(new CommandExceptionType() {}, () -> "NOT ENTITY TARGET"));
+        for (Player player : players) {
+            mgr.removePlayerBoard(player);
         }
 
-        try {
-            text = CommandExtensionLib.getAPI().parseTellrawJson(sender.getCaller(), target, json);
-        } catch (IllegalArgumentException e) {
-            if (e.getCause() instanceof CommandSyntaxException)
-                throw new WrapperCommandSyntaxException(((CommandSyntaxException) e.getCause()));
-            throw e;
-        }
-
-        sender.spigot().sendMessage(TextComponent.fromLegacyText(text));
-        return text;
+        sendSuccess(context, "表示するプレイヤーを変更しました。");
+        return Command.SINGLE_SUCCESS;
     }
 
 }
