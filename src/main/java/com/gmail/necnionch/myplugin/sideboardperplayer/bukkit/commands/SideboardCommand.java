@@ -1,7 +1,7 @@
 package com.gmail.necnionch.myplugin.sideboardperplayer.bukkit.commands;
 
-import com.gmail.necnionch.myplugin.functionforge.bukkit.util.ComponentArgument;
-import com.gmail.necnionch.myplugin.functionforge.bukkit.util.FFCommandSourceStack;
+import com.gmail.necnionch.myplugin.functionforge.bukkit.command.FFCommandSourceStack;
+import com.gmail.necnionch.myplugin.functionforge.bukkit.command.argument.ComponentArgument;
 import com.gmail.necnionch.myplugin.sideboardperplayer.bukkit.Sideboard;
 import com.gmail.necnionch.myplugin.sideboardperplayer.bukkit.SideboardManager;
 import com.mojang.brigadier.Command;
